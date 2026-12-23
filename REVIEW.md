@@ -15,7 +15,7 @@ Failure in DeFlatter means **someone can make the public app spend API money wit
 
 ## Where to look hardest
 
-- When `app/api/analyze/route.ts` changes, check every layer still runs, in today's order: origin check → 10 KB body limit → prompt length → injection detection → rate limit → input wrapping → the model calls → PII redaction on every reply. A layer moved after the model calls protects nothing.
+- When `app/api/analyze/route.ts` changes, check every layer still runs, in today's order: origin check → JSON Content-Type check → 10 KB limit on the declared `Content-Length` → prompt length → injection detection → rate limit → input wrapping → the model calls → PII redaction on the replies. Redaction does not yet cover the evaluator's `indicators` (route.ts returns them as parsed) — a known gap, so a change that widens what `indicators` can echo is a BLOCKER. A layer moved after the model calls protects nothing.
 - When `next.config.ts` changes, check the CSP and security headers didn't loosen.
 - When `lib/rateLimit.ts` changes, check both the per-IP and the global daily limit still apply. They are in-memory and reset on a cold start; that's a known limit, so a change that makes it worse is a BLOCKER, not a change that leaves it alone.
 - When `lib/prompts.ts` or the parser changes, check the A/B word and token budgets, the evaluator's temperature, and that a malformed model reply still falls back safely.

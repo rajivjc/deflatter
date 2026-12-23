@@ -6,6 +6,7 @@
 /CLAUDE.md           @rajivjc
 /REVIEW.md           @rajivjc
 /next.config.ts      @rajivjc
+/app/globals.css     @rajivjc
 /lib/rateLimit.ts    @rajivjc
 /lib/prompts.ts      @rajivjc
 /SECURITY.md         @rajivjc
