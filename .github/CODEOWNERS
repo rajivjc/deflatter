@@ -1,0 +1,14 @@
+# Changes to the guardrails and to the security-critical files need the owner's review.
+# Takes effect once branch protection on main requires code-owner review.
+/.github/            @rajivjc
+/.claude/            @rajivjc
+/scripts/verify.sh   @rajivjc
+/CLAUDE.md           @rajivjc
+/REVIEW.md           @rajivjc
+/next.config.ts      @rajivjc
+/app/globals.css     @rajivjc
+/lib/rateLimit.ts    @rajivjc
+/lib/prompts.ts      @rajivjc
+/SECURITY.md         @rajivjc
+/package.json        @rajivjc
+/package-lock.json   @rajivjc
