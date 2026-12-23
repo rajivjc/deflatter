@@ -1,86 +1,33 @@
-# DeFlatter — Claude Code Project Context
+# DeFlatter — CLAUDE.md
 
-Read this file at the start of every session. It contains the conventions and architecture decisions that govern this codebase.
+What a coding agent needs at session start that it can't see in the code. Each rule says why it exists and what enforces it. The file-by-file guide is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the threat model is in [`SECURITY.md`](SECURITY.md). See the handbook's [guardrails over prompts](https://github.com/rajivjc/engineering-handbook/blob/main/process/guardrails-over-prompts.md) for why this file is short.
 
-## What This App Does
+## What this is
 
-DeFlatter sends a user's question to two independent Claude Haiku prompts (one default, one honest), then a third evaluator prompt scores the sycophancy gap. It's a single-page app designed for LinkedIn sharing.
+DeFlatter sends a user's question to two independent Claude Haiku prompts (one default, one honest), then a third evaluator prompt scores the sycophancy gap. A single-page app built to be shared on LinkedIn: Next.js 16, the Anthropic SDK (Haiku 4.5, three calls per request: A‖B → C), html2canvas for the share card. No database, no auth. Live at https://deflatter.vercel.app (check the share image at https://deflatter.vercel.app/opengraph-image); Vercel deploys on every push to `main`.
 
-## Stack
+Next.js 16 has breaking changes from what you may know — see `AGENTS.md` and read `node_modules/next/dist/docs/` before writing Next.js code.
 
-- Next.js 16, TypeScript, React 19
-- Anthropic SDK (Claude Haiku 4.5) — 3 API calls per request
-- html2canvas for share card download
-- Deployed on Vercel (auto-deploy on push to main)
-- No database, no auth, no Tailwind
+## Verification
 
-## Critical Conventions
+Run `scripts/verify.sh` before declaring a change done: lint, typecheck, build. There are no automated tests, so also check the change on an iPhone-sized viewport and say what you checked. Enforced by: CI on every PR, the pre-PR hook, and the Stop hook in cloud sessions. Edits to `scripts/verify.sh`, `.claude/` and `.github/` are denied to the agent and listed in CODEOWNERS.
 
-### Styling
-- **ALL styles are inline.** No Tailwind, no CSS modules, no styled-components.
-- Tailwind was deliberately removed in Session 3 — it injected `100vw` on iOS causing horizontal overflow.
-- `globals.css` contains only the CSS reset, animations, and tap feedback. No component styles.
+## Rules, why they exist, and what enforces them
 
-### Fonts
-- **IBM Plex Mono** — all app chrome (chips, buttons, counter, footer, share panel)
-- **IBM Plex Sans** — textarea only (user input is natural language, not code)
-- **Syne** — display headings, score numbers, tier labels
+- **Styles are inline.** No Tailwind, CSS modules or styled-components. Tailwind was removed in Session 3 because it injected `100vw` on iOS and caused horizontal overflow. `app/globals.css` holds only the reset, animations and tap feedback. Enforced by: review.
+- **Security layers stay in place:** origin validation on the API route, prompt-injection detection with input wrapping, PII redaction on every LLM response, sanitised error logging (message only, never the object), a 10 KB body limit, rate limiting, and the CSP and security headers in `next.config.ts`. The public app spends real API money per request, so each layer is load-bearing. Change `next.config.ts` or `lib/rateLimit.ts` only with a reason stated in the PR, and update `SECURITY.md` rather than deleting from it. Enforced by: review, CODEOWNERS.
+- **Pin exact dependency versions** — no `^` or `~` — and run `npm audit` before adding a package, so a deploy never picks up a version nobody reviewed. Enforced by: review.
+- **Prompt budget:** call A (default, conversational) and call B (honest, a blunt critic) answer in ≤ 80 words without markdown (`max_tokens` 120); C, the evaluator, scores severity 0–100 with a hidden standalone field and at most three indicators (`max_tokens` 300, temperature 0.8 — the evaluator only). Changing these changes every score users have shared. Enforced by: review.
+- **Mobile first, iPhone Safari primary:** the input screen fits without scrolling (~660 px), the textarea is ≥ 16 px (below that iOS zooms), and buttons have `-webkit-tap-highlight-color: transparent` and an `:active` opacity. Enforced by: manual check.
 
-### Colors
-- Background: `#0a0a0a`
-- Brand orange: `#ff6b35`
-- Tier colors: `#00e676` (honest) → `#7acc29` → `#e8a317` → `#ff6b35` → `#ff2d2d` (sycophantic)
+## Design
 
-### Architecture
-- `app/page.tsx` — single SPA with 3 screen states: `input`, `loading`, `results`
-- `app/api/analyze/route.ts` — POST endpoint, 3 Haiku calls (A‖B→C)
-- `lib/prompts.ts` — 3 system prompts + evaluator message builder
-- `lib/parseResponse.ts` — 5-level JSON fallback parser + stripMarkdown
-- `lib/rateLimit.ts` — IP + global rate limiting (in-memory)
-- `app/opengraph-image.tsx` — auto-generated 1200×630 OG image
+IBM Plex Mono for app chrome, IBM Plex Sans for the textarea only (user input is prose), Syne for headings, scores and tier labels. Background `#0a0a0a`, brand orange `#ff6b35`; tiers from honest to sycophantic `#00e676` → `#7acc29` → `#e8a317` → `#ff6b35` → `#ff2d2d`.
 
-### Security
-- Origin validation on API endpoint
-- Prompt injection detection (regex patterns) + input wrapping
-- Output PII redaction on all LLM responses
-- Error logging sanitized (message only, never full objects)
-- Request body size limit (10KB)
-- See SECURITY.md for full threat model
+## End of every session
 
-### Dependencies
-- **Pin exact versions.** No `^` or `~` in package.json.
-- Run `npm audit` before adding any new package.
+Write a handover: what shipped (with commit hashes), what was verified and what still needs testing, the current state and key decisions, and the remaining work in priority order.
 
-### Mobile
-- Primary test device: iPhone Safari
-- Viewport must fit without scrolling on input screen (~660px)
-- Textarea font size must be ≥16px (iOS auto-zoom threshold)
-- All buttons need `-webkit-tap-highlight-color: transparent` and `:active` opacity
+## What needs a human first
 
-### Prompts
-- Call A (default): ≤80 words, conversational, no markdown
-- Call B (honest): ≤80 words, blunt critic, no markdown
-- Call C (evaluator): severity-based scoring (0-100), standalone hidden field, max 3 indicators
-- max_tokens: 120 for A+B, 300 for C
-- temperature: 0.8 on evaluator only
-
-## Session Handover Pattern
-
-At the end of each session, create a handover document that includes:
-1. What was shipped (with commit hashes)
-2. What was verified vs. needs testing
-3. Current code state (file structure, key decisions)
-4. Remaining work (prioritized)
-
-## Files to Never Modify Without Good Reason
-
-- `globals.css` — CSS reset only, no component styles
-- `next.config.ts` — security headers + CSP
-- `lib/rateLimit.ts` — rate limiting logic
-- `SECURITY.md` — threat model (update, don't delete)
-
-## References
-
-- Live: https://deflatter.vercel.app
-- Repo: https://github.com/rajivjc/deflatter
-- OG image test: https://deflatter.vercel.app/opengraph-image
+Merging to `main` (it deploys to production; merging is also blocked by a deny rule), and any change to prompts, rate limits or the CSP.
